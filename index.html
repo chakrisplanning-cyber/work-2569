@@ -1,0 +1,734 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PEA Smart Dashboard - รายการโครงการทั้งหมด</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;600;700&display=swap');
+        
+        body {
+            font-family: 'Sarabun', sans-serif;
+            background-color: #f8f9fe;
+        }
+
+        .header-gradient { 
+            background: linear-gradient(90deg, #8e44ad 0%, #6a2c91 100%); 
+        }
+
+        .glass-card { 
+            background: white; 
+            border-radius: 16px; 
+            box-shadow: 0 4px 20px -5px rgba(0, 0, 0, 0.05); 
+            border: 1px solid rgba(0,0,0,0.05);
+            display: flex;
+            flex-direction: column;
+            height: 100%;
+            transition: transform 0.2s;
+        }
+        
+        .glass-card:hover {
+            transform: translateY(-2px);
+        }
+
+        .status-badge { 
+            padding: 3px 10px; 
+            border-radius: 99px; 
+            font-size: 10px; 
+            font-weight: bold; 
+        }
+
+        .bg-allocated { background-color: #dcfce7; color: #15803d; }
+        .bg-pending { background-color: #fef9c3; color: #854d0e; }
+
+        .custom-scrollbar::-webkit-scrollbar { width: 6px; }
+        .custom-scrollbar::-webkit-scrollbar-track { background: #f1f1f1; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
+        
+        .mini-select {
+            font-size: 11px;
+            padding: 4px 8px;
+            border-radius: 8px;
+            border: 1px solid #e2e8f0;
+            outline: none;
+            background-color: #f8fafc;
+            color: #475569;
+            cursor: pointer;
+            font-weight: 600;
+        }
+
+        .toggle-btn {
+            padding: 4px 12px;
+            font-size: 10px;
+            font-weight: 700;
+            border-radius: 6px;
+            transition: all 0.2s;
+            cursor: pointer;
+        }
+
+        .toggle-active {
+            background-color: #8e44ad;
+            color: white;
+        }
+
+        .toggle-inactive {
+            background-color: #f1f5f9;
+            color: #64748b;
+        }
+    </style>
+</head>
+<body class="custom-scrollbar">
+
+    <nav class="header-gradient shadow-md px-6 py-3 sticky top-0 z-40">
+        <div class="max-w-[1600px] mx-auto flex justify-between items-center text-white">
+            <div class="flex items-center space-x-3">
+                <div class="bg-white/90 px-3 py-1 rounded-lg">
+                    <span class="text-purple-900 font-black text-lg">PEA</span>
+                </div>
+                <div>
+                    <h2 class="font-bold text-base leading-tight">ระบบติดตามแผนงานก่อสร้างและปรับปรุงระบบจำหน่าย</h2>
+                </div>
+            </div>
+            <button onclick="fetchData()" class="bg-white/20 hover:bg-white/30 px-4 py-2 rounded-lg backdrop-blur-md text-xs font-bold transition-all border border-white/10 flex items-center">
+                <i class="fas fa-sync-alt mr-2"></i> อัปเดตข้อมูลล่าสุด
+            </button>
+        </div>
+    </nav>
+
+    <main class="max-w-[1600px] mx-auto p-4 lg:p-6 space-y-6">
+        
+        <!-- Metrics Row -->
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            <!-- Box 1: Overview -->
+            <div class="glass-card p-6 border-l-4 border-indigo-500">
+                <div class="flex justify-between items-start mb-2">
+                    <div>
+                        <div class="flex items-center gap-2 mb-1">
+                            <p class="text-[10px] font-bold text-gray-400 uppercase tracking-widest">แผนงานทั้งหมด</p>
+                            <select id="budgetFilterBox1" onchange="updateBox1Stats()" class="mini-select bg-indigo-50 border-indigo-100 text-indigo-700 py-0 h-5 px-2 text-[10px]">
+                                <option value="all">รวมทุกงบ</option>
+                                <option value="คปอ.1">คปอ.1</option>
+                                <option value="2569">งบลงทุนปี 2569</option>
+                                <option value="none">ยังไม่มีแผนงาน</option>
+                            </select>
+                        </div>
+                        <h3 class="text-3xl font-black text-gray-800 leading-none mt-1" id="total-count">0</h3>
+                    </div>
+                    <i class="fas fa-list-ol text-indigo-400 text-lg"></i>
+                </div>
+                <div class="mt-auto grid grid-cols-2 gap-4 pt-4 border-t border-gray-50">
+                    <div>
+                        <p class="text-[9px] text-gray-400 uppercase font-bold">ปริมาณงานรวม</p>
+                        <h3 class="text-sm font-black text-indigo-600 truncate"><span id="total-km">0.00</span> <span class="text-[9px] font-normal text-gray-400">วงจร-กม.</span></h3>
+                    </div>
+                    <div>
+                        <p class="text-[9px] text-gray-400 uppercase font-bold">งบประมาณรวม</p>
+                        <h3 class="text-sm font-black text-indigo-600 truncate" id="total-budget">0.00</h3>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Box 2: Allocated -->
+            <div class="glass-card p-6 border-l-4 border-emerald-500">
+                <div class="flex justify-between items-start mb-2">
+                    <div>
+                        <div class="flex items-center gap-2 mb-1">
+                            <p class="text-[10px] font-bold text-gray-400 uppercase tracking-widest">จัดสรรเข้าโครงการแล้ว</p>
+                            <select id="budgetFilterBox2" onchange="updateBox2Stats()" class="mini-select bg-emerald-50 border-emerald-100 text-emerald-700 py-0 h-5 px-2 text-[10px]">
+                                <option value="all">รวมทุกงบ</option>
+                                <option value="คปอ.1">คปอ.1</option>
+                                <option value="2569">งบลงทุนปี 2569</option>
+                                <option value="none">ยังไม่มีแผนงาน</option>
+                            </select>
+                        </div>
+                        <h3 class="text-3xl font-black text-emerald-600 leading-none mt-1" id="count-allocated">0</h3>
+                    </div>
+                    <i class="fas fa-check-double text-emerald-400 text-lg"></i>
+                </div>
+                <div class="mt-auto grid grid-cols-2 gap-4 pt-4 border-t border-gray-50">
+                    <div>
+                        <p class="text-[9px] text-gray-400 uppercase font-bold">ปริมาณงาน</p>
+                        <h3 class="text-sm font-black text-emerald-600 truncate"><span id="allocated-km">0.00</span> <span class="text-[9px] font-normal text-gray-400">วงจร-กม.</span></h3>
+                    </div>
+                    <div>
+                        <p class="text-[9px] text-gray-400 uppercase font-bold">งบที่ใช้</p>
+                        <h3 class="text-sm font-black text-emerald-600 truncate" id="allocated-budget-box">0.00</h3>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Box 3: Pending -->
+            <div class="glass-card p-6 border-l-4 border-amber-500">
+                <div class="flex justify-between items-start mb-2">
+                    <div>
+                        <div class="flex items-center gap-2 mb-1">
+                            <p class="text-[10px] font-bold text-gray-400 uppercase tracking-widest">ยังไม่ได้จัดสรรโครงการ</p>
+                            <select id="budgetFilterBox3" onchange="updateBox3Stats()" class="mini-select bg-amber-50 border-amber-100 text-amber-700 py-0 h-5 px-2 text-[10px]">
+                                <option value="all">รวมทุกงบ</option>
+                                <option value="คปอ.1">คปอ.1</option>
+                                <option value="2569">งบลงทุนปี 2569</option>
+                                <option value="none">ยังไม่มีแผนงาน</option>
+                            </select>
+                        </div>
+                        <h3 class="text-3xl font-black text-amber-600 leading-none mt-1" id="count-pending">0</h3>
+                    </div>
+                    <i class="fas fa-pause-circle text-amber-400 text-lg"></i>
+                </div>
+                <div class="mt-auto grid grid-cols-2 gap-4 pt-4 border-t border-gray-50">
+                    <div>
+                        <p class="text-[9px] text-gray-400 uppercase font-bold">ปริมาณงาน</p>
+                        <h3 class="text-sm font-black text-amber-600 truncate"><span id="pending-km">0.00</span> <span class="text-[9px] font-normal text-gray-400">วงจร-กม.</span></h3>
+                    </div>
+                    <div>
+                        <p class="text-[9px] text-gray-400 uppercase font-bold">งบคงเหลือ</p>
+                        <h3 class="text-sm font-black text-amber-600 truncate" id="pending-budget-box">0.00</h3>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- รายละเอียดสถานะ -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <div class="glass-card p-6 border-l-4 border-blue-500 lg:col-span-1">
+                <div class="flex justify-between items-center mb-4">
+                    <p class="text-[10px] font-bold text-gray-400 uppercase tracking-widest">สถานะงานและการดำเนินการ</p>
+                    <div class="flex bg-gray-100 p-1 rounded-lg">
+                        <button id="toggleGeneral" onclick="setStatsView('general')" class="toggle-btn toggle-active">ภาพรวม</button>
+                        <button id="toggleDept" onclick="setStatsView('dept')" class="toggle-btn toggle-inactive ml-1">ราย กฟฟ.</button>
+                    </div>
+                </div>
+
+                <!-- View 1: General Stats -->
+                <div id="statsGeneralView" class="flex flex-col flex-1 space-y-2">
+                    <div class="bg-slate-50 px-3 py-2 rounded-lg border border-gray-100 flex flex-col">
+                        <div class="flex justify-between items-center mb-1">
+                            <span class="text-[10px] font-bold text-gray-500 uppercase">ยังไม่ดำเนินการ</span>
+                            <span class="text-xs font-black text-gray-700" id="status-not-started-count">0 งาน</span>
+                        </div>
+                        <div class="text-right">
+                            <span class="text-xs font-bold text-gray-400"><span id="status-not-started-km" class="text-gray-600">0.00</span> วงจร-กม.</span>
+                        </div>
+                    </div>
+                    
+                    <div class="bg-blue-50 px-3 py-2 rounded-lg border border-blue-100 flex flex-col">
+                        <div class="flex justify-between items-center mb-1">
+                            <span class="text-[10px] font-bold text-blue-500 uppercase">สำรวจ/ประมาณการ</span>
+                            <span class="text-xs font-black text-blue-600" id="status-surveying-count">0 งาน</span>
+                        </div>
+                        <div class="text-right">
+                            <span class="text-xs font-bold text-blue-300"><span id="status-surveying-km" class="text-blue-600">0.00</span> วงจร-กม.</span>
+                        </div>
+                    </div>
+
+                    <div class="bg-emerald-50 px-3 py-2 rounded-lg border border-emerald-100 flex flex-col">
+                        <div class="flex justify-between items-center mb-1">
+                            <span class="text-[10px] font-bold text-emerald-500 uppercase">อนุมัติแล้ว</span>
+                            <span class="text-xs font-black text-emerald-600" id="status-approved-count">0 งาน</span>
+                        </div>
+                        <div class="text-right">
+                            <span class="text-xs font-bold text-emerald-300"><span id="status-approved-km" class="text-emerald-600">0.00</span> วงจร-กม.</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- View 2: Dept Stats -->
+                <div id="statsDeptView" class="hidden flex-col flex-1 space-y-3">
+                    <select id="statsDeptSelector" onchange="updateDeptStatsView()" class="mini-select w-full border-blue-200 bg-blue-50/50">
+                        <!-- Options populated by JS -->
+                    </select>
+                    <div class="space-y-2">
+                        <div class="bg-slate-50 px-3 py-2 rounded-lg border border-gray-100 flex flex-col">
+                            <div class="flex justify-between items-center mb-1">
+                                <span class="text-[10px] font-bold text-gray-500 uppercase">ยังไม่ดำเนินการ</span>
+                                <span class="text-xs font-black text-gray-700"><span id="dept-status-not-started">0</span> งาน</span>
+                            </div>
+                            <div class="text-right">
+                                <span class="text-xs font-bold text-gray-400"><span id="dept-km-not-started" class="text-gray-600">0.00</span> วงจร-กม.</span>
+                            </div>
+                        </div>
+
+                        <div class="bg-blue-50 px-3 py-2 rounded-lg border border-blue-100 flex flex-col">
+                            <div class="flex justify-between items-center mb-1">
+                                <span class="text-[10px] font-bold text-blue-500 uppercase">สำรวจ/ประมาณการ</span>
+                                <span class="text-xs font-black text-blue-600"><span id="dept-status-surveying">0</span> งาน</span>
+                            </div>
+                            <div class="text-right">
+                                <span class="text-xs font-bold text-blue-300"><span id="dept-km-surveying" class="text-blue-600">0.00</span> วงจร-กม.</span>
+                            </div>
+                        </div>
+
+                        <div class="bg-emerald-50 px-3 py-2 rounded-lg border border-emerald-100 flex flex-col">
+                            <div class="flex justify-between items-center mb-1">
+                                <span class="text-[10px] font-bold text-emerald-500 uppercase">อนุมัติแล้ว</span>
+                                <span class="text-xs font-black text-emerald-600"><span id="dept-status-approved">0</span> งาน</span>
+                            </div>
+                            <div class="text-right">
+                                <span class="text-xs font-bold text-emerald-300"><span id="dept-km-approved" class="text-emerald-600">0.00</span> วงจร-กม.</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- กล่องที่ 4: กราฟแท่งแสดงจำนวนงานแยกตาม กฟฟ. (พื้นที่สีแดง) -->
+            <div class="glass-card p-6 lg:col-span-2 flex flex-col">
+                <div class="flex justify-between items-center mb-4">
+                    <p class="text-[10px] font-bold text-gray-400 uppercase tracking-widest">จำนวนงานแยกตาม กฟฟ. (เรียงจากมากไปน้อย)</p>
+                    <i class="fas fa-chart-bar text-purple-400 text-lg"></i>
+                </div>
+                <div class="relative flex-1 w-full min-h-[250px]">
+                    <canvas id="deptJobChart"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <!-- Table Card -->
+        <div class="glass-card overflow-hidden">
+            <div class="p-4 border-b flex flex-col sm:flex-row justify-between items-center bg-white gap-3">
+                <h4 class="font-bold text-sm text-gray-700 flex items-center">
+                    <i class="fas fa-table mr-2 text-purple-400"></i> รายละเอียดแผนงานก่อสร้างและปรับปรุงระบบจำหน่าย 22 kV ตามโครงการต่างๆ
+                </h4>
+                <div class="flex items-center gap-3 w-full sm:w-auto">
+                    <select id="deptFilter" onchange="applyFilters()" class="mini-select shadow-sm">
+                        <option value="all">กฟฟ. ทั้งหมด</option>
+                    </select>
+                    <div class="relative flex-1 sm:w-64">
+                        <i class="fas fa-search absolute left-3 top-2.5 text-gray-300 text-xs"></i>
+                        <input type="text" id="searchInput" oninput="applyFilters()" placeholder="ค้นหาโครงการ..." class="text-xs pl-9 pr-4 py-2 border border-gray-100 rounded-lg focus:ring-2 focus:ring-purple-200 outline-none w-full transition-all">
+                    </div>
+                </div>
+            </div>
+            <div class="overflow-x-auto overflow-y-auto max-h-[600px] custom-scrollbar">
+                <table class="w-full text-left text-xs">
+                    <thead class="bg-gray-50 border-b border-gray-100 sticky top-0 z-20">
+                        <tr>
+                            <th class="p-4 font-bold text-gray-400 uppercase text-center w-20">ลำดับ</th>
+                            <th class="p-4 font-bold text-gray-400 uppercase">กฟฟ.</th>
+                            <th class="p-4 font-bold text-gray-400 uppercase">ชื่อโครงการ</th>
+                            <th class="p-4 font-bold text-gray-400 uppercase text-center">ปริมาณ (วงจร-กม.)</th>
+                            <th class="p-4 font-bold text-gray-400 uppercase text-center">งบประมาณ (ล้านบาท)</th>
+                            <th class="p-4 font-bold text-gray-400 uppercase text-center">รายละเอียด</th>
+                        </tr>
+                    </thead>
+                    <tbody id="dataTableBody" class="divide-y divide-gray-50 text-gray-600">
+                        <tr><td colspan="6" class="p-20 text-center text-gray-400 italic">กำลังดึงข้อมูลโครงการจาก Google Sheet...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+    </main>
+
+    <!-- Detail Modal -->
+    <div id="detailModal" class="fixed inset-0 z-50 flex items-center justify-center hidden bg-black/50 backdrop-blur-sm transition-opacity">
+        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden transform transition-all">
+            <!-- Modal Header -->
+            <div class="header-gradient px-6 py-4 flex justify-between items-center text-white">
+                <div class="flex items-center gap-2">
+                    <i class="fas fa-info-circle text-lg"></i>
+                    <h3 class="font-bold text-lg" id="modalTitle">รายละเอียดโครงการ</h3>
+                </div>
+                <button onclick="closeDetailModal()" class="text-white/80 hover:text-white transition-colors outline-none focus:outline-none">
+                    <i class="fas fa-times text-xl"></i>
+                </button>
+            </div>
+            <!-- Modal Body -->
+            <div class="p-6 overflow-y-auto flex-1 custom-scrollbar space-y-4" id="modalBody">
+                <!-- Content injected via JS -->
+            </div>
+            <!-- Modal Footer -->
+            <div class="bg-gray-50 px-6 py-4 border-t border-gray-100 flex justify-end">
+                <button onclick="closeDetailModal()" class="px-6 py-2 bg-gray-200 hover:bg-gray-300 text-gray-700 font-bold rounded-lg transition-colors text-sm">ปิดหน้าต่าง</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const SHEET_ID = '1Fg-cIm03_igZZzLODsZQa1UG6D1gElTV';
+        const GID = '113675515';
+        
+        let allData = [];
+        let filteredData = [];
+        let deptStatsMap = {}; 
+        let deptChartInstance = null;
+
+        function fetchData() {
+            const url = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:json&gid=${GID}&range=A1:AC500&t=${Date.now()}`;
+            const script = document.createElement('script');
+            script.src = url;
+            document.body.appendChild(script);
+        }
+
+        window.google = {
+            visualization: {
+                Query: {
+                    setResponse: function(response) {
+                        if (response && response.table && response.table.rows) {
+                            processSheetData(response.table.rows);
+                        }
+                    }
+                }
+            }
+        };
+
+        function processSheetData(rows) {
+            allData = [];
+            deptStatsMap = {};
+            const uniqueDepts = new Set();
+
+            rows.forEach((row, index) => {
+                if (!row.c) return;
+                const getV = (i) => (row.c[i] && row.c[i].v !== null) ? row.c[i].v : null;
+
+                const rawId = getV(0);
+                const dept = (getV(2) || '-').toString().trim();
+                const title = (getV(3) || '').toString().trim();
+                const km = parseFloat(getV(7)) || 0;
+                const budget = parseFloat(getV(20)) || 0;
+                const budgetSource = (getV(26) || '').toString().trim();
+                const statusAC = (getV(28) || '').toString().trim();
+                const workStatus = (getV(27) || '').toString().trim();
+
+                const isHeader = title === 'ชื่อโครงการ' || title === 'โครงการ' || rawId === 'ลำดับ';
+                const isTotalRow = title.includes('ยอดรวม') || title.includes('รวมทั้งสิ้น');
+                const hasValue = (rawId !== null && !isNaN(parseFloat(rawId))) || title !== '';
+
+                if (!isHeader && !isTotalRow && hasValue) {
+                    if (dept !== '-') {
+                        uniqueDepts.add(dept);
+                        if (!deptStatsMap[dept]) {
+                            deptStatsMap[dept] = { 
+                                notStarted: 0, notStartedKm: 0, 
+                                surveying: 0, surveyingKm: 0, 
+                                approved: 0, approvedKm: 0 
+                            };
+                        }
+                        
+                        if (workStatus === 'ยังไม่ดำเนินการ' || workStatus === '' || workStatus === '-' || workStatus.includes('ยังไม่เริ่ม')) {
+                            deptStatsMap[dept].notStarted++;
+                            deptStatsMap[dept].notStartedKm += km;
+                        } else if (workStatus.includes('สำรวจ') || workStatus.includes('ประมาณการ')) {
+                            deptStatsMap[dept].surveying++;
+                            deptStatsMap[dept].surveyingKm += km;
+                        } else if (workStatus.includes('อนุมัติ')) {
+                            deptStatsMap[dept].approved++;
+                            deptStatsMap[dept].approvedKm += km;
+                        }
+                    }
+
+                    allData.push({
+                        id: rawId || (allData.length + 1),
+                        dept: dept,
+                        title: title || '-',
+                        km: km,
+                        budget: budget,
+                        budgetSource: budgetSource,
+                        status: statusAC || 'ยังไม่ระบุ',
+                        workStatus: workStatus || 'ยังไม่ดำเนินการ'
+                    });
+                }
+            });
+
+            const deptFilter = document.getElementById('deptFilter');
+            const statsDeptSelector = document.getElementById('statsDeptSelector');
+            
+            deptFilter.innerHTML = '<option value="all">กฟฟ. ทั้งหมด</option>';
+            statsDeptSelector.innerHTML = '';
+
+            const sortedDepts = Array.from(uniqueDepts).sort();
+            sortedDepts.forEach(dept => {
+                const opt = document.createElement('option');
+                opt.value = dept;
+                opt.innerText = dept;
+                deptFilter.appendChild(opt.cloneNode(true));
+                statsDeptSelector.appendChild(opt);
+            });
+
+            filteredData = [...allData];
+            updateDashboard();
+        }
+
+        function isBudgetMatch(data, filterVal) {
+            if (filterVal === 'all') return true;
+            if (filterVal === 'คปอ.1' && data.budgetSource === 'คปอ.1') return true;
+            if (filterVal === '2569' && data.budgetSource === 'งบลงทุนปี 2569') return true;
+            if (filterVal === 'none' && data.budgetSource === 'ยังไม่มีแผนงาน(เคยขอเข้าแผนความมั่นคงงบปี 2569)') return true;
+            return false;
+        }
+
+        function updateBox1Stats() {
+            const filterVal = document.getElementById('budgetFilterBox1').value;
+            let count = 0, km = 0, budget = 0;
+            allData.forEach(d => {
+                if (isBudgetMatch(d, filterVal)) {
+                    count++; km += d.km; budget += d.budget;
+                }
+            });
+            document.getElementById('total-count').innerText = count.toLocaleString();
+            document.getElementById('total-km').innerText = km.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2});
+            document.getElementById('total-budget').innerText = budget.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2});
+        }
+
+        function updateBox2Stats() {
+            const filterVal = document.getElementById('budgetFilterBox2').value;
+            let count = 0, km = 0, budget = 0;
+            allData.forEach(d => {
+                if (d.status === 'จัดสรรเข้าโครงการแล้ว' && isBudgetMatch(d, filterVal)) {
+                    count++; km += d.km; budget += d.budget;
+                }
+            });
+            document.getElementById('count-allocated').innerText = count.toLocaleString();
+            document.getElementById('allocated-km').innerText = km.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2});
+            document.getElementById('allocated-budget-box').innerText = budget.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2});
+        }
+
+        function updateBox3Stats() {
+            const filterVal = document.getElementById('budgetFilterBox3').value;
+            let count = 0, km = 0, budget = 0;
+            allData.forEach(d => {
+                if (d.status === 'ยังไม่ได้จัดสรรเข้าโครงการ' && isBudgetMatch(d, filterVal)) {
+                    count++; km += d.km; budget += d.budget;
+                }
+            });
+            document.getElementById('count-pending').innerText = count.toLocaleString();
+            document.getElementById('pending-km').innerText = km.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2});
+            document.getElementById('pending-budget-box').innerText = budget.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2});
+        }
+
+        function setStatsView(view) {
+            const genBtn = document.getElementById('toggleGeneral');
+            const deptBtn = document.getElementById('toggleDept');
+            const genView = document.getElementById('statsGeneralView');
+            const deptView = document.getElementById('statsDeptView');
+
+            if (view === 'general') {
+                genBtn.classList.replace('toggle-inactive', 'toggle-active');
+                deptBtn.classList.replace('toggle-active', 'toggle-inactive');
+                genView.classList.replace('hidden', 'flex');
+                deptView.classList.replace('flex', 'hidden');
+            } else {
+                deptBtn.classList.replace('toggle-inactive', 'toggle-active');
+                genBtn.classList.replace('toggle-active', 'toggle-inactive');
+                deptView.classList.replace('hidden', 'flex');
+                genView.classList.replace('flex', 'hidden');
+                updateDeptStatsView();
+            }
+        }
+
+        function updateDeptStatsView() {
+            const selectedDept = document.getElementById('statsDeptSelector').value;
+            const data = deptStatsMap[selectedDept] || { 
+                notStarted: 0, notStartedKm: 0, 
+                surveying: 0, surveyingKm: 0, 
+                approved: 0, approvedKm: 0 
+            };
+            
+            document.getElementById('dept-status-not-started').innerText = data.notStarted.toLocaleString();
+            document.getElementById('dept-km-not-started').innerText = data.notStartedKm.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2});
+            
+            document.getElementById('dept-status-surveying').innerText = data.surveying.toLocaleString();
+            document.getElementById('dept-km-surveying').innerText = data.surveyingKm.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2});
+            
+            document.getElementById('dept-status-approved').innerText = data.approved.toLocaleString();
+            document.getElementById('dept-km-approved').innerText = data.approvedKm.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2});
+        }
+
+        function updateDashboard() {
+            updateBox1Stats(); 
+            updateBox2Stats();
+            updateBox3Stats();
+            
+            let nCnt = 0, nKm = 0;
+            let sCnt = 0, sKm = 0;
+            let aCnt = 0, aKm = 0;
+
+            allData.forEach(d => {
+                const ws = d.workStatus;
+                const km = d.km;
+                if (ws === 'ยังไม่ดำเนินการ' || ws === '' || ws === '-' || ws.includes('ยังไม่เริ่ม')) {
+                    nCnt++; nKm += km;
+                } else if (ws.includes('สำรวจ') || ws.includes('ประมาณการ')) {
+                    sCnt++; sKm += km;
+                } else if (ws.includes('อนุมัติ')) {
+                    aCnt++; aKm += km;
+                }
+            });
+
+            document.getElementById('status-not-started-count').innerText = nCnt.toLocaleString() + ' งาน';
+            document.getElementById('status-not-started-km').innerText = nKm.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2});
+            
+            document.getElementById('status-surveying-count').innerText = sCnt.toLocaleString() + ' งาน';
+            document.getElementById('status-surveying-km').innerText = sKm.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2});
+            
+            document.getElementById('status-approved-count').innerText = aCnt.toLocaleString() + ' งาน';
+            document.getElementById('status-approved-km').innerText = aKm.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2});
+
+            updateChartData();
+            renderTable();
+        }
+
+        function updateChartData() {
+            const deptCounts = {};
+            allData.forEach(d => {
+                if (d.dept && d.dept !== '-') {
+                    deptCounts[d.dept] = (deptCounts[d.dept] || 0) + 1;
+                }
+            });
+
+            const sortedDepts = Object.entries(deptCounts).sort((a, b) => b[1] - a[1]);
+            const labels = sortedDepts.map(item => item[0]);
+            const dataValues = sortedDepts.map(item => item[1]);
+
+            const ctx = document.getElementById('deptJobChart').getContext('2d');
+
+            if (deptChartInstance) {
+                deptChartInstance.data.labels = labels;
+                deptChartInstance.data.datasets[0].data = dataValues;
+                deptChartInstance.update();
+            } else {
+                deptChartInstance = new Chart(ctx, {
+                    type: 'bar',
+                    data: {
+                        labels: labels,
+                        datasets: [{
+                            label: 'จำนวนงาน',
+                            data: dataValues,
+                            backgroundColor: 'rgba(142, 68, 173, 0.85)',
+                            borderColor: 'rgba(142, 68, 173, 1)',
+                            borderWidth: 1,
+                            borderRadius: 4,
+                            maxBarThickness: 50
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: { display: false },
+                            tooltip: {
+                                titleFont: { family: 'Sarabun' },
+                                bodyFont: { family: 'Sarabun' }
+                            }
+                        },
+                        scales: {
+                            y: {
+                                beginAtZero: true,
+                                ticks: { stepSize: 1, font: { family: 'Sarabun', size: 10 } },
+                                grid: { color: '#f1f5f9' }
+                            },
+                            x: {
+                                ticks: { font: { family: 'Sarabun', size: 11 }, maxRotation: 45, minRotation: 45 },
+                                grid: { display: false }
+                            }
+                        }
+                    }
+                });
+            }
+        }
+
+        function renderTable() {
+            const tbody = document.getElementById('dataTableBody');
+            if (filteredData.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="6" class="p-20 text-center text-gray-400 italic">ไม่พบข้อมูลที่ค้นหา</td></tr>';
+                return;
+            }
+
+            tbody.innerHTML = filteredData.map(d => {
+                return `
+                    <tr class="hover:bg-purple-50/30 transition-colors border-b border-gray-50">
+                        <td class="p-4 text-center font-bold text-purple-900 bg-purple-50/20 w-20">${d.id}</td>
+                        <td class="p-4 font-bold text-gray-700">${d.dept}</td>
+                        <td class="p-4 text-gray-500">${d.title}</td>
+                        <td class="p-4 text-center font-black text-indigo-600">${d.km.toFixed(2)}</td>
+                        <td class="p-4 text-center font-black text-gray-800">${d.budget.toLocaleString(undefined, {minimumFractionDigits: 2})}</td>
+                        <td class="p-4 text-center">
+                            <button onclick="openDetailModal('${d.id}')" class="bg-indigo-100 text-indigo-700 hover:bg-indigo-600 hover:text-white px-4 py-1.5 rounded-lg text-xs font-bold transition-colors shadow-sm">
+                                <i class="fas fa-search mr-1"></i> ดูรายละเอียด
+                            </button>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        function applyFilters() {
+            const q = document.getElementById('searchInput').value.toLowerCase();
+            const dept = document.getElementById('deptFilter').value;
+            
+            filteredData = allData.filter(d => {
+                const matchesSearch = d.title.toLowerCase().includes(q) || d.dept.toLowerCase().includes(q) || d.id.toString().includes(q);
+                const matchesDept = (dept === 'all' || d.dept === dept);
+                return matchesSearch && matchesDept;
+            });
+            renderTable();
+        }
+
+        // Modal Logic
+        function openDetailModal(id) {
+            const project = allData.find(p => p.id == id);
+            if (!project) return;
+            
+            let badgeClass = project.status === 'จัดสรรเข้าโครงการแล้ว' ? 'bg-allocated' : (project.status === 'ยังไม่ได้จัดสรรเข้าโครงการ' ? 'bg-pending' : 'bg-gray-100 text-gray-500');
+
+            const modalBody = document.getElementById('modalBody');
+            modalBody.innerHTML = `
+                <div class="grid grid-cols-2 gap-4">
+                    <div class="col-span-2 sm:col-span-1 bg-gray-50 p-4 rounded-xl border border-gray-100">
+                        <p class="text-[10px] text-gray-400 font-bold uppercase tracking-widest mb-1">รหัสรายการ (ลำดับ)</p>
+                        <p class="text-lg font-black text-gray-800">${project.id}</p>
+                    </div>
+                    <div class="col-span-2 sm:col-span-1 bg-gray-50 p-4 rounded-xl border border-gray-100">
+                        <p class="text-[10px] text-gray-400 font-bold uppercase tracking-widest mb-1">หน่วยงาน (กฟฟ.)</p>
+                        <p class="text-lg font-black text-gray-800">${project.dept}</p>
+                    </div>
+                    <div class="col-span-2 bg-indigo-50 p-4 rounded-xl border border-indigo-100">
+                        <p class="text-[10px] text-indigo-400 font-bold uppercase tracking-widest mb-1">ชื่อโครงการ</p>
+                        <p class="text-base font-bold text-indigo-900">${project.title}</p>
+                    </div>
+                    <div class="col-span-2 sm:col-span-1 bg-gray-50 p-4 rounded-xl border border-gray-100">
+                        <p class="text-[10px] text-gray-400 font-bold uppercase tracking-widest mb-1">ปริมาณงาน</p>
+                        <p class="text-lg font-black text-indigo-600">${project.km.toFixed(2)} <span class="text-xs text-gray-500 font-normal">วงจร-กม.</span></p>
+                    </div>
+                    <div class="col-span-2 sm:col-span-1 bg-gray-50 p-4 rounded-xl border border-gray-100">
+                        <p class="text-[10px] text-gray-400 font-bold uppercase tracking-widest mb-1">งบประมาณ</p>
+                        <p class="text-lg font-black text-emerald-600">${project.budget.toLocaleString(undefined, {minimumFractionDigits: 2})} <span class="text-xs text-gray-500 font-normal">ล้านบาท</span></p>
+                    </div>
+                    <div class="col-span-2 sm:col-span-1 bg-gray-50 p-4 rounded-xl border border-gray-100">
+                        <p class="text-[10px] text-gray-400 font-bold uppercase tracking-widest mb-1">สถานะการจัดสรร (AC)</p>
+                        <div class="mt-1"><span class="status-badge ${badgeClass} px-3 py-1.5 text-xs">${project.status}</span></div>
+                    </div>
+                    <div class="col-span-2 sm:col-span-1 bg-gray-50 p-4 rounded-xl border border-gray-100">
+                        <p class="text-[10px] text-gray-400 font-bold uppercase tracking-widest mb-1">แหล่งงบประมาณ</p>
+                        <p class="text-sm font-bold text-gray-800">${project.budgetSource || '-'}</p>
+                    </div>
+                    <div class="col-span-2 bg-gray-50 p-4 rounded-xl border border-gray-100">
+                        <p class="text-[10px] text-gray-400 font-bold uppercase tracking-widest mb-1">ความคืบหน้าหน้างาน</p>
+                        <p class="text-sm font-bold text-blue-600">${project.workStatus}</p>
+                    </div>
+                </div>
+            `;
+            
+            document.getElementById('detailModal').classList.remove('hidden');
+            document.body.style.overflow = 'hidden';
+        }
+
+        function closeDetailModal() {
+            document.getElementById('detailModal').classList.add('hidden');
+            document.body.style.overflow = 'auto';
+        }
+
+        // Close modal when clicking outside
+        window.onclick = function(event) {
+            const modal = document.getElementById('detailModal');
+            if (event.target === modal) {
+                closeDetailModal();
+            }
+        }
+
+        window.onload = fetchData;
+    </script>
+</body>
+</html>
